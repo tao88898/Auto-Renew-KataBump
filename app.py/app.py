@@ -31,7 +31,7 @@ def click_text(sb, words, timeout=20):
             pass
         for w in words:
             try:
-                ok = sb.execute_script("""const w=arguments[0]; const els=[...document.querySelectorAll('button,a,input,[role=button]')]; const el=els.find(e=>{const t=(e.innerText||e.value||'').trim(); return t && t.length<80 && t.includes(w) && e.offsetParent!==null;}); if(el){el.scrollIntoView({block:'center'}); el.click(); return true;} return false;""", w)
+                ok = sb.execute_script("return (()=>{const w=arguments[0]; const els=[...document.querySelectorAll('button,a,input,[role=button]')]; const el=els.find(e=>{const t=(e.innerText||e.value||'').trim(); return t && t.length<80 && t.includes(w) && e.offsetParent!==null;}); if(el){el.scrollIntoView({block:'center'}); el.click(); return true;} return false;})()", w)
                 if ok:
                     print(f"已点击: {w}"); return w
             except Exception as e:
@@ -42,7 +42,7 @@ def click_text(sb, words, timeout=20):
 
 def captcha_token(sb):
     try:
-        return sb.execute_script("const e=document.querySelector('[name=cf-turnstile-response],[name=h-captcha-response],[name=g-recaptcha-response]'); return e ? e.value.length : -1;")
+        return sb.execute_script("return (()=>{const e=document.querySelector('[name=cf-turnstile-response],[name=h-captcha-response],[name=g-recaptcha-response]'); return e ? e.value.length : -1;})()")
     except Exception:
         return -1
 
