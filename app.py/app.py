@@ -1,4 +1,4 @@
-import os, re, sys, time
+import os, re, sys, time, json
 import requests
 from seleniumbase import SB
 
@@ -31,7 +31,8 @@ def click_text(sb, words, timeout=20):
             pass
         for w in words:
             try:
-                ok = sb.execute_script("return (()=>{const w=arguments[0]; const els=[...document.querySelectorAll('button,a,input,[role=button]')]; const el=els.find(e=>{const t=(e.innerText||e.value||'').trim(); return t && t.length<80 && t.includes(w) && e.offsetParent!==null;}); if(el){el.scrollIntoView({block:'center'}); el.click(); return true;} return false;})()", w)
+                script = "return (()=>{const w=" + json.dumps(w) + "; const els=[...document.querySelectorAll('button,a,input,[role=button]')]; const el=els.find(e=>{const t=(e.innerText||e.value||'').trim(); return t && t.length<80 && t.includes(w) && e.offsetParent!==null;}); if(el){el.scrollIntoView({block:'center'}); el.click(); return true;} return false;})()"
+                ok = sb.execute_script(script)
                 if ok:
                     print(f"已点击: {w}"); return w
             except Exception as e:
