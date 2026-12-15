@@ -31,7 +31,7 @@ def click_text(sb, words, timeout=20):
             pass
         for w in words:
             try:
-                ok = sb.execute_script("""const w=arguments[0]; const els=[...document.querySelectorAll('button,a,input,[role=button],div,span')]; const el=els.find(e=>{const t=(e.innerText||e.value||'').trim(); return t && t.length<80 && t.includes(w) && e.offsetParent!==null;}); if(el){el.scrollIntoView({block:'center'}); el.click(); return true;} return false;""", w)
+                ok = sb.execute_script("""const w=arguments[0]; const els=[...document.querySelectorAll('button,a,input,[role=button]')]; const el=els.find(e=>{const t=(e.innerText||e.value||'').trim(); return t && t.length<80 && t.includes(w) && e.offsetParent!==null;}); if(el){el.scrollIntoView({block:'center'}); el.click(); return true;} return false;""", w)
                 if ok:
                     print(f"已点击: {w}"); return w
             except Exception as e:
@@ -40,40 +40,51 @@ def click_text(sb, words, timeout=20):
     print("页面文本片段:", (sb.get_text("body") or "")[:2000])
     return None
 
-def handle_captcha(sb):
-    for _ in range(3):
-        try:
-            if sb.is_element_visible("iframe[src*='turnstile'], iframe[src*='hcaptcha'], .cf-turnstile, .h-captcha"):
-                print("检测到验证码，尝试处理")
-                try:
-                    sb.uc_gui_click_captcha()
-                except Exception:
-                    sb.uc_gui_handle_captcha()
-                sb.sleep(5); return
-        except Exception:
-            pass
-        sb.sleep(2)
+def captcha_token(sb):
     try:
-        sb.uc_gui_handle_captcha(); sb.sleep(3)
+        return sb.execute_script("const e=document.querySelector('[name=cf-turnstile-response],[name=h-captcha-response],[name=g-recaptcha-response]'); return e ? e.value.length : -1;")
     except Exception:
-        pass
+        return -1
+
+def handle_captcha(sb):
+    sb.sleep(3)
+    print(f"验证码 token 长度: {captcha_token(sb)}")
+    if captcha_token(sb) > 20:
+        return True
+    for i in range(4):
+        try:
+            print(f"处理验证码 {i+1}")
+            sb.uc_gui_click_captcha()
+        except Exception as e:
+            print(f"uc_gui_click_captcha 异常: {e}")
+            try:
+                sb.uc_gui_handle_captcha()
+            except Exception:
+                pass
+        for _ in range(10):
+            sb.sleep(2)
+            if captcha_token(sb) > 20:
+                print("验证码 token 已生成"); return True
+        print(f"验证码 token 长度: {captcha_token(sb)}")
+    return captcha_token(sb) > 20
 
 def login(sb):
-    for attempt in range(1, 4):
-        print(f"登录尝试 {attempt}/3")
-        sb.uc_open_with_reconnect(LOGIN_URL, reconnect_time=4); sb.sleep(3)
+    for attempt in range(1, 6):
+        print(f"登录尝试 {attempt}/5")
+        sb.uc_open_with_reconnect(LOGIN_URL, reconnect_time=5); sb.sleep(4)
         if "/auth/login" not in sb.get_current_url():
             return True
         sb.wait_for_element_visible("input[type='email'], input[name='email']", timeout=30)
         sb.type("input[type='email'], input[name='email']", EMAIL)
         sb.type("input[type='password'], input[name='password']", PASSWORD)
-        sb.sleep(2); handle_captcha(sb)
-        if not click_text(sb, ["登录", "Login", "Log in", "Se connecter", "Connexion"], timeout=10):
+        handle_captcha(sb)
+        try:
             sb.click("button[type='submit']")
-        sb.sleep(6); print(f"登录后 URL: {sb.get_current_url()}")
+        except Exception:
+            click_text(sb, ["登录", "Login", "Log in", "Se connecter"], timeout=10)
+        sb.sleep(7); print(f"登录后 URL: {sb.get_current_url()}")
         if "/auth/login" not in sb.get_current_url():
             return True
-        handle_captcha(sb)
     return False
 
 def main():
