@@ -7,7 +7,7 @@ on:
 
 jobs:
   Renew-katabump:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       actions: write
       contents: read
