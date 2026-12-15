@@ -22,21 +22,25 @@ def expiry_of(text):
     m = re.search(r"20\d{2}-\d{2}-\d{2}", text or "")
     return m.group(0) if m else "未知"
 
-def click_text(sb, words, timeout=15):
+def click_text(sb, words, timeout=20):
     end = time.time() + timeout
     while time.time() < end:
+        try:
+            sb.execute_script("window.scrollTo(0, document.body.scrollHeight)")
+        except Exception:
+            pass
         for w in words:
-            xp = f"//button[contains(normalize-space(.), '{w}')] | //a[contains(normalize-space(.), '{w}')]"
             try:
-                if sb.is_element_visible(xp):
-                    sb.click(xp); return w
-            except Exception:
-                pass
+                ok = sb.execute_script("""const w=arguments[0]; const els=[...document.querySelectorAll('button,a,input,[role=button],div,span')]; const el=els.find(e=>{const t=(e.innerText||e.value||'').trim(); return t && t.length<80 && t.includes(w) && e.offsetParent!==null;}); if(el){el.scrollIntoView({block:'center'}); el.click(); return true;} return false;""", w)
+                if ok:
+                    print(f"已点击: {w}"); return w
+            except Exception as e:
+                print(f"点击 {w} 异常: {e}")
         sb.sleep(1)
+    print("页面文本片段:", (sb.get_text("body") or "")[:2000])
     return None
 
 def handle_captcha(sb):
-    # 照芬兰项目：Turnstile/hCaptcha 用 UC GUI 点击处理
     for _ in range(3):
         try:
             if sb.is_element_visible("iframe[src*='turnstile'], iframe[src*='hcaptcha'], .cf-turnstile, .h-captcha"):
@@ -45,8 +49,7 @@ def handle_captcha(sb):
                     sb.uc_gui_click_captcha()
                 except Exception:
                     sb.uc_gui_handle_captcha()
-                sb.sleep(5)
-                return
+                sb.sleep(5); return
         except Exception:
             pass
         sb.sleep(2)
@@ -58,20 +61,16 @@ def handle_captcha(sb):
 def login(sb):
     for attempt in range(1, 4):
         print(f"登录尝试 {attempt}/3")
-        sb.uc_open_with_reconnect(LOGIN_URL, reconnect_time=4)
-        sb.sleep(3)
+        sb.uc_open_with_reconnect(LOGIN_URL, reconnect_time=4); sb.sleep(3)
         if "/auth/login" not in sb.get_current_url():
             return True
         sb.wait_for_element_visible("input[type='email'], input[name='email']", timeout=30)
         sb.type("input[type='email'], input[name='email']", EMAIL)
         sb.type("input[type='password'], input[name='password']", PASSWORD)
-        sb.sleep(2)
-        handle_captcha(sb)
-        clicked = click_text(sb, ["登录", "Login", "Log in", "Se connecter", "Connexion"], timeout=10)
-        if not clicked:
+        sb.sleep(2); handle_captcha(sb)
+        if not click_text(sb, ["登录", "Login", "Log in", "Se connecter", "Connexion"], timeout=10):
             sb.click("button[type='submit']")
-        sb.sleep(6)
-        print(f"登录后 URL: {sb.get_current_url()}")
+        sb.sleep(6); print(f"登录后 URL: {sb.get_current_url()}")
         if "/auth/login" not in sb.get_current_url():
             return True
         handle_captcha(sb)
@@ -87,7 +86,7 @@ def main():
         sb.open(SERVER_URL); sb.sleep(5)
         before = expiry_of(sb.get_text("body"))
         print(f"服务器 {SERVER_ID} 续期前到期日: {before}")
-        if not click_text(sb, ["续期", "Renew", "Renouveler"], timeout=20):
+        if not click_text(sb, ["续期", "Renew", "Renouveler", "Extend", "Prolonger"], timeout=25):
             msg = f"❌ KataBump 未找到续期按钮，到期日 {before}"
             print(msg); send_telegram(msg); sys.exit(1)
         sb.sleep(2)
@@ -98,7 +97,7 @@ def main():
                 break
             sb.sleep(2)
         sb.open(SERVER_URL); sb.sleep(4)
-        after = expiry_of(sb.get_text("body")); body = sb.get_text("body")
+        after = expiry_of(sb.get_text("body"))
         print(f"续期后到期日: {after}")
         if after != before and after != "未知":
             msg = f"✅ KataBump 法国续期成功，到期日 {before} -> {after}"
