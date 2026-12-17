@@ -14,7 +14,7 @@ def send_telegram(message):
     if not TG_BOT_TOKEN or not TG_CHAT_ID:
         print("未配置 Telegram，跳过通知"); return
     try:
-        requests.post(f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage", data={"chat_id": TG_CHAT_ID, "text": message, "disable_notification": ("❌" not in message and "失败" not in message)}, timeout=20)
+        requests.post(f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage", data={"chat_id": TG_CHAT_ID, "text": message}, timeout=20)
     except Exception as e:
         print(f"Telegram 通知失败: {e}")
 
