@@ -18,6 +18,27 @@ def send_telegram(message):
     except Exception as e:
         print(f"Telegram 通知失败: {e}")
 
+def format_notification(status, before="", after="", error=""):
+    now = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() + 8 * 3600))
+    lines = ["✦ ━━━━━━━━━━━ ✦", "🇫🇷  法国节点 · 保活报告", "✦ ━━━━━━━━━━━ ✦", f"状态　{status}", f"服务器　sbx2 · 法国（ID {SERVER_ID}）"]
+    if before and after and before != after:
+        lines.append(f"到期　{before} → {after}")
+    elif after or before:
+        lines.append(f"到期　{after or before}")
+    exp = after or before
+    try:
+        days = int((time.mktime(time.strptime(exp, "%Y-%m-%d")) - time.mktime(time.gmtime(time.time() + 8 * 3600))) // 86400)
+        lines.append(f"剩余　{days} 天" if days >= 0 else "剩余　已过期")
+    except Exception:
+        pass
+    if error:
+        lines.append(f"⚠️ 错误　{error}")
+    lines.append("━━━━━━━━━━━━━")
+    lines.append("下次检查　每日 06:17 / 18:17")
+    lines.append(f"时间　{now} 北京时间")
+    return "\n".join(lines)
+
+
 def expiry_of(text):
     m = re.search(r"20\d{2}-\d{2}-\d{2}", text or "")
     return m.group(0) if m else "未知"
@@ -93,13 +114,13 @@ def main():
         print("❌ 未配置 EMAIL / PASSWORD Secrets"); sys.exit(1)
     with SB(uc=True, headless=False, locale_code="zh") as sb:
         if not login(sb):
-            msg = "❌ KataBump 登录失败（验证码或密码问题）"
+            msg = format_notification("❌ 登录失败", error="验证码或密码问题")
             print(msg); send_telegram(msg); sys.exit(1)
         sb.open(SERVER_URL); sb.sleep(5)
         before = expiry_of(sb.get_text("body"))
         print(f"服务器 {SERVER_ID} 续期前到期日: {before}")
         if not click_text(sb, ["续期", "Renew", "Renouveler", "Extend", "Prolonger"], timeout=25):
-            msg = f"❌ KataBump 未找到续期按钮，到期日 {before}"
+            msg = format_notification("❌ 未找到续期按钮", before=before)
             print(msg); send_telegram(msg); sys.exit(1)
         sb.sleep(2)
         click_text(sb, ["续期", "Renew", "Renouveler", "确认", "Confirm", "Confirmer"], timeout=10)
@@ -112,11 +133,11 @@ def main():
         after = expiry_of(sb.get_text("body"))
         print(f"续期后到期日: {after}")
         if after != before and after != "未知":
-            msg = f"✅ KataBump 法国续期成功，到期日 {before} -> {after}"
+            msg = format_notification("✅ 续期成功", before=before, after=after)
         elif before != "未知":
-            msg = f"✅ KataBump 登录成功，未到可续期时间或已续期，到期日 {after}"
+            msg = format_notification("⏳ 未到可续期时间", before=before, after=after)
         else:
-            msg = "❌ KataBump 续期结果未知"
+            msg = format_notification("❌ 续期结果未知", before=before, after=after)
             print(msg); send_telegram(msg); sys.exit(1)
         print(msg); send_telegram(msg)
 
