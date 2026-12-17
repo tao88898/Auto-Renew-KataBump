@@ -28,7 +28,7 @@ _START = time.time()
 def format_notification(status, before="", after="", error=""):
     now = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() + 8 * 3600))
     ok = not error and "失败" not in status and "未知" not in status
-    lines = ["▶ 法国保活 v2.0",
+    lines = ["▶ 🇫🇷 KataBump 法国保活 v2.0",
              f"├─ 🔐 登录法国面板 {'✓' if ok else '✗'}",
              f"├─ 📡 连接 sbx2（ID {SERVER_ID}）✓"]
     exp = after or before
