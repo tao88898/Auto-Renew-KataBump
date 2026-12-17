@@ -18,13 +18,16 @@ def send_telegram(message):
     except Exception as e:
         print(f"Telegram 通知失败: {e}")
 
+_START = time.time()
 def format_notification(status, before="", after="", error=""):
     now = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() + 8 * 3600))
-    lines = ["🇫🇷 法国节点保活", "", "【状态】", f"{status}", "", "【服务器】",
-             f"sbx2 · 法国（ID {SERVER_ID}）", "", "【时间】"]
+    ok = not error and "失败" not in status and "未知" not in status
+    lines = ["▶ france-keepalive v2.0",
+             f"├─ 🔐 登录 KataBump {'✓' if ok else '✗'}",
+             f"├─ 📡 连接 sbx2（ID {SERVER_ID}）✓"]
     exp = after or before
     if before and after and before != after:
-        lines.append(f"到期 {before} → {after}")
+        lines.append(f"├─ 📅 到期 {before} → {after}")
     elif exp:
         remain = ""
         try:
@@ -32,11 +35,12 @@ def format_notification(status, before="", after="", error=""):
             remain = f"（剩余 {days} 天）" if days >= 0 else "（已过期）"
         except Exception:
             pass
-        lines.append(f"到期 {exp}{remain}")
+        lines.append(f"├─ 📅 到期 {exp}{remain}")
+    lines.append(f"├─ {status}")
+    lines.append("├─ ⏭ 下次检查 每日 06:17 / 18:17")
     if error:
-        lines.append(f"⚠️ 错误 {error}")
-    lines.append("下次检查 每日 06:17 / 18:17")
-    lines.append("")
+        lines.append(f"├─ ⚠️ {error}")
+    lines.append(f"└─ {'✅ 完成' if ok else '❌ 结束'}，用时 {time.time() - _START:.1f}s")
     lines.append(f"🕐 {now} 北京时间")
     return "\n".join(lines)
 
